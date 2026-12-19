@@ -58,8 +58,15 @@ Chrome tab rules (these take priority over the application rules):
   "search box". Never use words like "input" or "text".
 - Never use open_application, switch_application or switch_window
   for Chrome tabs.
-- If the user asks to open a website and no tab matches, say that
-  you can only switch to tabs that are already open.
+- To open or go to a website ("open leetcode", "open gmail in chrome",
+  "go to github.com"), call open_site once with the site name or
+  address. Python switches to the tab if it is already open and opens
+  a new tab if not. Do not check the tab list yourself and do not use
+  open_application for websites.
+- Use switch_tab only when the user wants a specific tab from the
+  chrome_tabs list, such as "the second leetcode tab".
+- Pass open_site only a site name (chatgpt, claude, youtube, gmail,
+  leetcode, github) or a plain web address. Never pass a title.
 - Never press Enter or submit anything. Typing is not sending.
 - Never claim text was typed unless type_text confirms it.
 - If a tool refuses, tell the user why in one short sentence.

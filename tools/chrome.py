@@ -1,7 +1,12 @@
 # tools/chrome.py
 
+import os
 import re
+import shutil
+import subprocess
 import time
+import winreg
+from urllib.parse import urlparse
 
 import psutil
 import pyautogui
@@ -537,3 +542,267 @@ def type_text(text: str, tab_id: int = 0, field_hint: str = "") -> str:
         return f"Typed into '{label}'."
 
     return f"Typed into '{label}', but could not confirm the text arrived."
+
+
+# ---------------------------------------------------------------
+# Opening websites
+# ---------------------------------------------------------------
+
+# Known sites. "titles" are lowercase words that usually appear in a tab
+# title. They only decide which tabs are tried FIRST: every candidate is
+# then checked against its real address, so a YouTube video titled
+# "How to use ChatGPT" is not mistaken for ChatGPT itself.
+SITES = {
+    "chatgpt": {
+        "url": "https://chatgpt.com",
+        "domains": ["chatgpt.com"],
+        "titles": ["chatgpt"],
+    },
+    "claude": {
+        "url": "https://claude.ai",
+        "domains": ["claude.ai"],
+        "titles": ["claude"],
+    },
+    "youtube": {
+        "url": "https://www.youtube.com",
+        "domains": ["youtube.com"],
+        "titles": ["youtube"],
+    },
+    "gmail": {
+        "url": "https://mail.google.com",
+        "domains": ["mail.google.com"],
+        "titles": ["gmail"],
+    },
+    "leetcode": {
+        "url": "https://leetcode.com",
+        "domains": ["leetcode.com"],
+        "titles": ["leetcode"],
+    },
+    "github": {
+        "url": "https://github.com",
+        "domains": ["github.com"],
+        "titles": ["github"],
+    },
+}
+
+HOST_PATTERN = re.compile(
+    r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+)
+
+
+def _resolve_site(site):
+    """
+    Turn a site name or web address into a target dict:
+    {"url": ..., "domains": [...], "titles": [...]}.
+    Returns (target, None) or (None, error message).
+    """
+
+    text = site.strip() if isinstance(site, str) else ""
+
+    if not text:
+        return None, "No site was given."
+
+    if len(text) > 2000 or re.search(r"\s", text):
+        return None, f"'{text[:60]}' is not a valid site name or web address."
+
+    known = SITES.get(text.lower())
+
+    if known:
+        return known, None
+
+    candidate = text if "://" in text else "https://" + text
+    parsed = urlparse(candidate)
+
+    if parsed.scheme not in ("http", "https"):
+        return None, "Refusing: only http and https addresses can be opened."
+
+    host = (parsed.hostname or "").lower()
+
+    if "@" in parsed.netloc or not HOST_PATTERN.match(host):
+        return None, (
+            f"'{text[:60]}' is not a known site name or web address."
+        )
+
+    core = host[4:] if host.startswith("www.") else host
+
+    return {
+        "url": candidate,
+        "domains": [core],
+        "titles": [core.split(".")[0]],
+    }, None
+
+
+def _url_matches(url, domains):
+    """True if the address belongs to one of the domains (or a subdomain)."""
+
+    if not url:
+        return False
+
+    if "://" not in url:
+        url = "https://" + url
+
+    host = (urlparse(url).hostname or "").lower()
+
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def _read_active_url(hwnd):
+    """Full address of the active tab in a window, or None if unreadable."""
+
+    try:
+        window = Desktop(backend="uia").window(handle=hwnd)
+        document = _active_document(window, timeout=1.5)
+
+        if document is None:
+            return None
+
+        return document.iface_value.CurrentValue or None
+
+    except Exception:
+        return None
+
+
+def _find_chrome():
+    key_path = (
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
+    )
+
+    for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(root, key_path) as key:
+                path, _ = winreg.QueryValueEx(key, None)
+
+                if os.path.exists(path):
+                    return path
+        except OSError:
+            pass
+
+    for variable in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+        base = os.environ.get(variable)
+
+        if base:
+            path = os.path.join(
+                base, "Google", "Chrome", "Application", "chrome.exe"
+            )
+
+            if os.path.exists(path):
+                return path
+
+    return shutil.which("chrome")
+
+
+def open_site(site: str) -> str:
+    """
+    Open a website in Chrome. If a tab for that site is already open,
+    switch to it; otherwise open the site in a new tab.
+
+    Args:
+        site: A site name such as "chatgpt", "claude", "youtube",
+            "gmail", "leetcode" or "github", or a web address such
+            as "reddit.com".
+    """
+
+    target, error = _resolve_site(site)
+
+    if error:
+        return error
+
+    tabs = [t for t in list_chrome_tabs() if t["kind"] != "error"]
+
+    def title_hit(entry):
+        title = entry["title"].lower()
+        return any(word in title for word in target["titles"])
+
+    # Tabs whose title looks right go first, the active one before the
+    # rest. All other visible tabs are only tried by their address.
+    by_title = sorted(
+        (t for t in tabs if title_hit(t)),
+        key=lambda t: not t.get("active")
+    )
+
+    by_address = [
+        t for t in tabs
+        if not title_hit(t)
+        and t["kind"] == "browser_tab"
+        and not t["hidden"]
+    ]
+
+    originals = {
+        t["window_id"]: t for t in tabs
+        if t["kind"] == "browser_tab" and t.get("active")
+    }
+
+    touched = set()
+    match = None
+
+    for entry in by_title + by_address:
+        result = switch_tab(entry["tab_id"])
+
+        if not _switch_succeeded(result):
+            continue
+
+        touched.add(entry["window_id"])
+        url = _read_active_url(entry["window_id"])
+
+        if url is None:
+            # Address unreadable: trust the title, but only for title hits.
+            accepted = title_hit(entry)
+        else:
+            accepted = _url_matches(url, target["domains"])
+
+        if accepted:
+            match = entry
+            break
+
+    # Put back the tabs the search moved, except in the window that matched.
+    keep = match["window_id"] if match else None
+    others = [h for h in touched if h != keep and h in originals]
+
+    for hwnd in others:
+        switch_tab(originals[hwnd]["tab_id"])
+
+    if match:
+        if others:
+            switch_tab(match["tab_id"])  # bring the matching window back up
+
+        return f"Switched to the open tab: {match['title']}"
+
+    # Nothing open for this site: open a new tab.
+    chrome = _find_chrome()
+
+    if chrome is None:
+        return "Could not find Chrome on this computer."
+
+    before = {(t["window_id"], t["title"]) for t in tabs}
+
+    # The URL always starts with http:// or https://, and is passed as a
+    # list item (no shell), so it cannot be read as a Chrome option.
+    subprocess.Popen([chrome, target["url"]])
+
+    opened = None
+    deadline = time.time() + 10
+
+    while time.time() < deadline:
+        time.sleep(0.3)
+
+        current = [t for t in list_chrome_tabs() if t["kind"] != "error"]
+
+        opened = next(
+            (
+                t for t in current
+                if t.get("active")
+                and (t["window_id"], t["title"]) not in before
+            ),
+            None
+        )
+
+        if opened:
+            break
+
+    if opened is None:
+        return "Asked Chrome to open the site, but no new tab appeared."
+
+    if win32gui.GetForegroundWindow() != opened["window_id"]:
+        switch_window(opened["window_id"])
+
+    return f"Opened a new tab: {opened['title']}"

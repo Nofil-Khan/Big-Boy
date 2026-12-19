@@ -1,4 +1,4 @@
-from tools.chrome import list_chrome_tabs, switch_tab, type_text
+from tools.chrome import list_chrome_tabs, switch_tab, type_text, open_site
 from tools.application import open_application
 from tools.windows import (
     get_active_window,
@@ -19,7 +19,8 @@ class ToolRegistry:
             "switch_window": switch_window,
             "list_chrome_tabs": list_chrome_tabs,
             "switch_tab": switch_tab,
-            "type_text": type_text
+            "type_text": type_text,
+            "open_site": open_site
         }
 
     def get_tools(self):
