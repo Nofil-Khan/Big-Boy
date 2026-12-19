@@ -1,0 +1,135 @@
+# ==========================================
+# Secrets & Environment Variables
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets.json
+credentials.json
+
+# ==========================================
+# Python & Machine Learning
+# ==========================================
+sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/
+*.tar.bz2
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+.conda/
+
+# Jupyter & Data Science
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Large Model Weights & Datasets (uncomment/adjust as needed)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.h5
+*.onnx
+*.pkl
+*.joblib
+# data/
+# datasets/
+# *.csv
+# *.parquet
+
+# Testing & Caching
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ==========================================
+# Node.js / JS / Web / Frontend
+# ==========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnp
+.pnp.js
+.next/
+out/
+.nuxt/
+.vite/
+.cache/
+.turbo/
+coverage/
+
+# ==========================================
+# C / C++
+# ==========================================
+*.o
+*.obj
+*.exe
+*.out
+*.app
+*.dll
+*.dylib
+*.a
+*.lib
+*.pdb
+
+# ==========================================
+# IDEs & Editors
+# ==========================================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+*~
+
+# ==========================================
+# OS & System Files
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ==========================================
+# Logs & Temp Files
+# ==========================================
+*.log
+logs/
+tmp/
+temp/

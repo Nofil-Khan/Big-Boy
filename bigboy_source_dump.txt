@@ -1,0 +1,2980 @@
+﻿
+===== main.py =====
+
+
+from core.brain import BigBoyBrain
+
+
+def main():
+
+    brain = BigBoyBrain()
+
+    print("\n===== BIG BOY =====")
+    print("Type 'exit' to quit.\n")
+
+    while True:
+
+        command = input("You: ").strip()
+
+        if command.lower() == "exit":
+            break
+
+        if not command:
+            continue
+
+        response = brain.process_command(command)
+
+        print("\nBig Boy:", response)
+
+
+if __name__ == "__main__":
+    main()
+
+
+===== test_chrome_auto_typing.py =====
+
+
+import time
+import pyautogui
+from pywinauto import Desktop
+from pywinauto.uia_defines import IUIA
+from tools.windows import list_open_windows, switch_window
+
+
+def type_in_chatgpt(text):
+    # 1. Find ChatGPT's Chrome window
+    windows = list_open_windows()
+
+    chrome = next(
+        (
+            w for w in windows
+            if "AI Laptop Assistant" in w["title"]
+        ),
+        None
+    )
+
+    if not chrome:
+        print("ChatGPT window not found.")
+        return
+
+    # 2. Bring Chrome forward
+    result = switch_window(chrome["window_id"])
+    print(result)
+
+    time.sleep(0.7)
+
+    # 3. Find the ProseMirror editor
+    desktop = Desktop(backend="uia")
+    window = desktop.window(handle=chrome["window_id"])
+
+    editor = None
+
+    for element in window.descendants(control_type="Edit"):
+        if element.element_info.class_name == "ProseMirror":
+            editor = element
+            break
+
+    if editor is None:
+        print("ChatGPT editor not found.")
+        return
+
+    print("Editor found!")
+
+    # 4. Explicitly focus the editor
+    editor.set_focus()
+    time.sleep(0.3)
+
+    # 5. Verify focus
+    focused = IUIA().iuia.GetFocusedElement()
+
+    print("Focused element:", focused.CurrentName)
+    print("Control type:", focused.CurrentControlType)
+
+    # 6. Type
+    if focused.CurrentControlType != 50004:
+        print("Editor did not receive focus.")
+        return
+
+    pyautogui.write(text, interval=0.03)
+
+    print("Typing completed!")
+
+
+if __name__ == "__main__":
+    type_in_chatgpt(
+        "Hello! Big Boy can now focus the editor automatically."
+    )
+
+
+===== test_chrome_find_editor.py =====
+
+
+import win32gui
+from pywinauto import Desktop
+from tools.windows import list_open_windows, switch_window
+
+
+def find_chatgpt_editor():
+    windows = list_open_windows()
+
+    chrome = next(
+        (
+            w for w in windows
+            if "AI Laptop Assistant" in w["title"]
+        ),
+        None
+    )
+
+    if not chrome:
+        print("ChatGPT Chrome window not found.")
+        return
+
+    switch_window(chrome["window_id"])
+
+    desktop = Desktop(backend="uia")
+    window = desktop.window(handle=chrome["window_id"])
+
+    print("\nSearching for ChatGPT editor...\n")
+
+    for element in window.descendants():
+        try:
+            name = element.element_info.name
+            control_type = element.element_info.control_type
+            class_name = element.element_info.class_name
+
+            if (
+                "ask chatgpt" in name.lower()
+                or "prosemirror" in class_name.lower()
+            ):
+                print("FOUND!")
+                print("Name:", name)
+                print("Control type:", control_type)
+                print("Class:", class_name)
+                print("Wrapper:", element)
+
+        except Exception:
+            continue
+
+
+if __name__ == "__main__":
+    find_chatgpt_editor()
+
+
+===== test_chrome_focus.py =====
+
+
+import time
+import win32gui
+import win32process
+import psutil
+import pyautogui
+
+def type_in_chrome(text):
+    hwnd = win32gui.GetForegroundWindow()
+
+    if not hwnd:
+        print("No active window.")
+        return
+
+    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+    process_name = psutil.Process(pid).name()
+
+    if process_name.lower() != "chrome.exe":
+        print("Please make Chrome active first.")
+        return
+
+    print("Chrome detected.")
+    print("Typing in 2 seconds...")
+    time.sleep(2)
+
+    pyautogui.write(text, interval=0.03)
+
+    print("Typing completed.")
+
+
+if __name__ == "__main__":
+    type_in_chrome("Hello! Big Boy is typing.")
+
+
+===== test_chrome_tabs.py =====
+
+
+from pywinauto import Desktop
+import win32gui
+import win32process
+import psutil
+import time
+
+
+def get_chrome_window():
+    result = []
+
+    def callback(hwnd, _):
+        if not win32gui.IsWindowVisible(hwnd):
+            return
+
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+        try:
+            if psutil.Process(pid).name().lower() == "chrome.exe":
+                result.append(hwnd)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+
+    win32gui.EnumWindows(callback, None)
+
+    return result[0] if result else None
+
+
+def inspect_tab(target):
+    hwnd = get_chrome_window()
+
+    if not hwnd:
+        print("Chrome not found.")
+        return
+
+    chrome = Desktop(backend="uia").window(handle=hwnd)
+
+    selected_tab = None
+
+    for tab in chrome.descendants(control_type="TabItem"):
+        if target.lower() in tab.element_info.name.lower():
+            selected_tab = tab
+            break
+
+    if not selected_tab:
+        print("Tab not found.")
+        return
+
+    print("Selecting:", selected_tab.element_info.name)
+    selected_tab.iface_selection_item.Select()
+
+    time.sleep(1)
+
+    print("\n========== DOCUMENTS ==========\n")
+
+    for document in chrome.descendants(control_type="Document"):
+        print("Document:", document.element_info.name)
+
+    print("\n========== EDITABLE ELEMENTS ==========\n")
+
+    for element in chrome.descendants(control_type="Edit"):
+        info = element.element_info
+
+        print(
+            "Name:", info.name,
+            "| Class:", info.class_name,
+            "| Automation ID:", info.automation_id
+        )
+
+
+if __name__ == "__main__":
+    inspect_tab("Google")
+
+
+===== test_google_editor.py =====
+
+
+from pywinauto import Desktop
+from tools.windows import list_open_windows, switch_window
+
+
+def inspect_google():
+    windows = list_open_windows()
+
+    chrome = next(
+        (
+            w for w in windows
+            if "google" in w["title"].lower()
+            and "chrome" in w["application"].lower()
+        ),
+        None
+    )
+
+    if not chrome:
+        print("Google Chrome window not found.")
+        return
+
+    switch_window(chrome["window_id"])
+
+    desktop = Desktop(backend="uia")
+    window = desktop.window(handle=chrome["window_id"])
+
+    print("\nSearching for editable elements...\n")
+
+    for element in window.descendants(control_type="Edit"):
+        try:
+            info = element.element_info
+
+            print("------------------------------")
+            print("Name:", info.name)
+            print("Class:", info.class_name)
+            print("Automation ID:", info.automation_id)
+            print("Control type:", info.control_type)
+
+        except Exception:
+            continue
+
+
+if __name__ == "__main__":
+    inspect_google()
+
+
+===== test_google_tree.py =====
+
+
+from pywinauto import Desktop
+import win32gui
+import win32process
+import psutil
+
+windows = []
+
+def callback(hwnd, _):
+    if not win32gui.IsWindowVisible(hwnd):
+        return
+
+    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+    try:
+        if psutil.Process(pid).name().lower() == "chrome.exe":
+            windows.append(hwnd)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        pass
+
+
+win32gui.EnumWindows(callback, None)
+
+if not windows:
+    print("Chrome not found.")
+
+else:
+    chrome = Desktop(backend="uia").window(handle=windows[0])
+
+    print("========== DOCUMENTS ==========")
+
+    documents = chrome.descendants(control_type="Document")
+
+    for document in documents:
+        print(
+            repr(document.element_info.name),
+            "|",
+            document.element_info.class_name
+        )
+
+    print("\nTotal documents:", len(documents))
+
+
+===== core\brain.py =====
+
+
+import json
+import time
+from ollama import chat
+from core.tool_registry import ToolRegistry
+
+
+MODEL = "qwen3.5:4b"
+
+SYSTEM_PROMPT = """
+You are a Windows desktop assistant.
+
+Understand the user's instructions and use available tools
+to perform actions.
+
+Rules:
+- Use tools when the user requests an action.
+- Never invent tools or arguments.
+- Never claim an action succeeded unless the tool confirms it.
+- Keep responses concise.
+
+Application handling rules:
+- "switch to", "bring to front", "focus", "go to" and
+  "return to" mean switch_application.
+- "open", "launch" and "start" mean open_application.
+- If the user wants to bring an already running application
+  forward, NEVER use open_application.
+- If unsure whether the application is running,
+  use switch_application first.
+
+Window management rules:
+- When current open-window context is provided,
+  use it to select the appropriate window.
+- Use switch_window with the exact window_id from that list.
+- Never invent or modify window IDs.
+- If multiple windows match, select the most relevant one.
+- If the user says "not this one, the other one",
+  select a different matching window.
+- Do not call list_open_windows. Python provides this
+  information automatically when needed.
+- Do not use open_application when the user wants
+  an already open window.
+Response efficiency:
+- For tool requests, call the required tool immediately.
+- Do not explain your reasoning before calling a tool.
+- Do not generate unnecessary text.
+- Keep final responses to one short sentence.
+- When listing windows, use a compact table.
+"""
+
+
+class BigBoyBrain:
+
+    def __init__(self):
+        self.registry = ToolRegistry()
+
+        self.messages = [
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT
+            }
+        ]
+
+    def needs_window_context(self, user_input: str) -> bool:
+
+        text = user_input.lower().strip()
+
+        window_phrases = [
+            "switch to",
+            "switch window",
+            "bring to front",
+            "bring forward",
+            "focus ",
+            "go to ",
+            "return to ",
+            "show me my open windows",
+            "show all open windows",
+            "list open windows",
+            "which windows are open",
+            "what windows are open",
+            "open window",
+            "other window",
+            "not this one",
+            "the other one",
+            "another window"
+        ]
+
+        return any(phrase in text for phrase in window_phrases)
+
+      
+    def process_command(self, user_input: str):
+
+        request_start = time.perf_counter()
+
+        timings = {
+            "desktop_context": 0.0,
+            "llm": 0.0,
+            "tools": 0.0
+        }
+
+        self.messages.append({
+            "role": "user",
+            "content": user_input
+        })
+
+        base_length = len(self.messages)
+        request_messages = self.messages.copy()
+        context_added = False
+
+        # Fetch desktop context when needed.
+        if self.needs_window_context(user_input):
+
+            start = time.perf_counter()
+
+            windows = self.registry.execute(
+                "list_open_windows",
+                {}
+            )
+
+            timings["desktop_context"] = time.perf_counter() - start
+
+            window_context = {
+                "current_open_windows": windows,
+                "instructions": [
+                    "These are the currently open windows.",
+                    "Use only window IDs from this list.",
+                    "Choose the most relevant window.",
+                    "Never invent a window ID.",
+                    "If the user says 'the other one', "
+                    "choose a different matching window."
+                ]
+            }
+
+            request_messages.insert(1, {
+                "role": "system",
+                "content": (
+                    "CURRENT DESKTOP CONTEXT:\n"
+                    + json.dumps(window_context, indent=2)
+                )
+            })
+
+            context_added = True
+
+        # Tool-calling loop.
+        for _ in range(5):
+
+            start = time.perf_counter()
+
+            response = chat(
+                model=MODEL,
+                messages=request_messages,
+                tools=self.registry.get_tools(),
+                options={"temperature": 0}
+            )
+            print("\n--- Ollama Metrics ---")
+            print("Prompt tokens:", response.prompt_eval_count)
+            print("Prompt eval:", response.prompt_eval_duration / 1e9, "seconds")
+            print("Generated tokens:", response.eval_count)
+            print("Generation:", response.eval_duration / 1e9, "seconds")
+            print("Total:", response.total_duration / 1e9, "seconds")
+            timings["llm"] += time.perf_counter() - start
+
+            request_messages.append(response.message)
+
+            tool_calls = response.message.tool_calls
+
+            if not tool_calls:
+
+                new_messages_start = (
+                    base_length + int(context_added)
+                )
+
+                self.messages.extend(
+                    request_messages[new_messages_start:]
+                )
+
+                total_time = time.perf_counter() - request_start
+
+                print("\n========== PERFORMANCE ==========")
+                print(f"Desktop context : {timings['desktop_context']:.3f}s")
+                print(f"LLM processing  : {timings['llm']:.3f}s")
+                print(f"Tool execution  : {timings['tools']:.3f}s")
+                print(f"Total request   : {total_time:.3f}s")
+                print("=================================\n")
+
+                return response.message.content
+
+            for tool_call in tool_calls:
+
+                name = tool_call.function.name
+                arguments = tool_call.function.arguments
+
+                print(f"\n[Tool requested: {name}]")
+                print(f"[Arguments: {arguments}]")
+
+                start = time.perf_counter()
+
+                result = self.registry.execute(
+                    name,
+                    arguments
+                )
+
+                timings["tools"] += time.perf_counter() - start
+
+                print(f"[Tool result: {result}]")
+
+                request_messages.append({
+                    "role": "tool",
+                    "tool_name": name,
+                    "content": str(result)
+                })
+
+        new_messages_start = base_length + int(context_added)
+
+        self.messages.extend(
+            request_messages[new_messages_start:]
+        )
+
+        total_time = time.perf_counter() - request_start
+
+        print("\n========== PERFORMANCE ==========")
+        print(f"Desktop context : {timings['desktop_context']:.3f}s")
+        print(f"LLM processing  : {timings['llm']:.3f}s")
+        print(f"Tool execution  : {timings['tools']:.3f}s")
+        print(f"Total request   : {total_time:.3f}s")
+        print("=================================\n")
+
+        return "I reached the maximum number of actions."
+
+
+===== core\tool_registry.py =====
+
+
+from tools.application import open_application
+from tools.windows import (
+    get_active_window,
+    switch_application,
+    list_open_windows,
+    switch_window
+)
+
+class ToolRegistry:
+
+    def __init__(self):
+
+        self.tools = {
+    "open_application": open_application,
+    "get_active_window": get_active_window,
+    "switch_application": switch_application,
+    "list_open_windows": list_open_windows,
+    "switch_window": switch_window
+}
+
+    def get_tools(self):
+        return [
+            function
+            for name, function in self.tools.items()
+            if name != "list_open_windows"
+        ]
+
+    def execute(self, tool_name: str, arguments: dict):
+
+        function = self.tools.get(tool_name)
+
+        if function is None:
+            return f"Unknown tool: {tool_name}"
+
+        try:
+            return function(**arguments)
+
+        except (TypeError, ValueError) as error:
+            return f"Invalid tool arguments: {error}"
+
+        except Exception as error:
+            return f"Tool execution failed: {error}"
+
+
+===== core\__init__.py =====
+
+
+===== testing\big_boy.py =====
+
+
+import time
+import wave
+from pathlib import Path
+from collections import deque
+
+import numpy as np
+import sounddevice as sd
+import sherpa_onnx
+import sentencepiece as spm
+import torch
+
+from silero_vad import load_silero_vad, VADIterator
+from faster_whisper import WhisperModel
+
+
+# ==========================================
+# CONFIGURATION
+# ==========================================
+
+WAKE_WORD = "computer"
+
+SAMPLE_RATE = 16000
+CHUNK_SIZE = 512  # Required by Silero VAD at 16 kHz
+
+BUFFER_SECONDS = 2
+SILENCE_DURATION = 3000
+MAX_RECORD_SECONDS = 15
+
+OUTPUT_FILE = "command.wav"
+
+MODEL_DIR = Path(__file__).parent / (
+    "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
+)
+
+
+# ==========================================
+# AUDIO SAVING
+# ==========================================
+
+def save_audio(chunks):
+
+    audio = np.concatenate(chunks)
+
+    audio = (
+        np.clip(audio, -1, 1) * 32767
+    ).astype(np.int16)
+
+    with wave.open(OUTPUT_FILE, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLE_RATE)
+        file.writeframes(audio.tobytes())
+
+    print(f"Recording saved to {OUTPUT_FILE}")
+
+
+# ==========================================
+# WAKE WORD MODEL
+# ==========================================
+
+def create_keyword_spotter():
+
+    tokenizer = spm.SentencePieceProcessor(
+        model_file=str(MODEL_DIR / "bpe.model")
+    )
+
+    tokens = tokenizer.encode(
+        WAKE_WORD.upper(),
+        out_type=str
+    )
+
+    vocabulary = {
+        line.split()[0]
+        for line in (MODEL_DIR / "tokens.txt").read_text(
+            encoding="utf-8"
+        ).splitlines()
+        if line.strip()
+    }
+
+    for token in tokens:
+        if token not in vocabulary:
+            raise ValueError(f"Invalid keyword token: {token}")
+
+    keywords_file = MODEL_DIR / "custom_keywords.txt"
+
+    keywords_file.write_text(
+        " ".join(tokens) + f" @{WAKE_WORD}\n",
+        encoding="utf-8"
+    )
+
+    return sherpa_onnx.KeywordSpotter(
+        tokens=str(MODEL_DIR / "tokens.txt"),
+        encoder=str(
+            MODEL_DIR / "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        decoder=str(
+            MODEL_DIR / "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        joiner=str(
+            MODEL_DIR / "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        keywords_file=str(keywords_file),
+        num_threads=1,
+        provider="cpu"
+    )
+
+
+# ==========================================
+# VAD MODEL
+# ==========================================
+
+def create_vad():
+
+    model = load_silero_vad()
+
+    return VADIterator(
+        model,
+        sampling_rate=SAMPLE_RATE,
+        threshold=0.5,
+        min_silence_duration_ms=SILENCE_DURATION,
+        speech_pad_ms=300
+    )
+
+
+# ==========================================
+# WHISPER MODEL
+# ==========================================
+
+def create_transcriber():
+
+    print("\nLoading Whisper...")
+
+    start = time.perf_counter()
+
+    model = WhisperModel(
+        "base.en",
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=2
+    )
+
+    print(f"Whisper loaded in {time.perf_counter() - start:.2f}s")
+
+    return model
+
+
+def transcribe_command(model):
+
+    print("\nTranscribing command...")
+
+    start = time.perf_counter()
+
+    segments, info = model.transcribe(
+        OUTPUT_FILE,
+        language="en",
+        beam_size=1
+    )
+
+    transcript = " ".join(
+        segment.text.strip() for segment in segments
+    )
+
+    print(f"Recognized command: {transcript}")
+    print(
+        f"Transcription time: {time.perf_counter() - start:.2f}s"
+    )
+
+
+# ==========================================
+# MAIN LISTENING LOOP
+# ==========================================
+
+def listen():
+
+    print("Loading wake-word model...")
+    spotter = create_keyword_spotter()
+    wake_stream = spotter.create_stream()
+
+    print("Loading VAD model...")
+    vad_iterator = create_vad()
+
+    print("Loading transcription model...")
+    transcriber = create_transcriber()
+
+    buffer = deque(
+        maxlen=BUFFER_SECONDS * SAMPLE_RATE // CHUNK_SIZE
+    )
+
+    recording = False
+    recording_chunks = []
+    recording_start = None
+
+    print(f"\nListening for '{WAKE_WORD}'...")
+
+    with sd.InputStream(
+        samplerate=SAMPLE_RATE,
+        channels=1,
+        dtype="float32",
+        blocksize=CHUNK_SIZE
+    ) as microphone:
+
+        while True:
+
+            samples, overflowed = microphone.read(CHUNK_SIZE)
+
+            if overflowed:
+                print("Warning: Audio buffer overflow")
+
+            samples = samples.reshape(-1).copy()
+
+            # ----------------------------------
+            # RECORDING MODE
+            # ----------------------------------
+
+            if recording:
+
+                recording_chunks.append(samples)
+
+                # Run VAD on the current audio chunk
+                audio_tensor = torch.from_numpy(samples.copy())
+                event = vad_iterator(audio_tensor)
+
+                elapsed = time.perf_counter() - recording_start
+
+                if event and "end" in event:
+                    print("Silence detected. Recording stopped.")
+
+                    save_audio(recording_chunks)
+                    transcribe_command(transcriber)
+
+                    # Reset all state for next command
+                    recording = False
+                    recording_chunks = []
+                    buffer.clear()
+
+                    vad_iterator.reset_states()
+                    spotter.reset_stream(wake_stream)
+
+                    print("\nReady for the next command...")
+                    print(f"Listening for '{WAKE_WORD}'...")
+
+                elif elapsed >= MAX_RECORD_SECONDS:
+                    print("Maximum recording duration reached.")
+
+                    save_audio(recording_chunks)
+                    transcribe_command(transcriber)
+
+                    recording = False
+                    recording_chunks = []
+                    buffer.clear()
+
+                    vad_iterator.reset_states()
+                    spotter.reset_stream(wake_stream)
+
+                    print("\nReady for the next command...")
+                    print(f"Listening for '{WAKE_WORD}'...")
+
+                continue
+
+            # ----------------------------------
+            # LISTENING MODE
+            # ----------------------------------
+
+            buffer.append(samples)
+
+            # Keep VAD updated continuously
+            audio_tensor = torch.from_numpy(samples.copy())
+            vad_iterator(audio_tensor)
+
+            # Feed wake-word detector
+            wake_stream.accept_waveform(
+                SAMPLE_RATE,
+                samples
+            )
+
+            detected = False
+
+            while spotter.is_ready(wake_stream):
+
+                spotter.decode_stream(wake_stream)
+
+                if spotter.get_result(wake_stream):
+                    detected = True
+                    break
+
+            if detected:
+
+                print(f"\n{WAKE_WORD.capitalize()} activated!")
+                print("Recording command...")
+
+                # Preserve audio from before detection
+                recording_chunks = list(buffer)
+
+                recording = True
+                recording_start = time.perf_counter()
+
+
+# ==========================================
+# PROGRAM ENTRY POINT
+# ==========================================
+
+if __name__ == "__main__":
+
+    torch.set_num_threads(1)
+
+    try:
+        listen()
+
+    except KeyboardInterrupt:
+        print("\nBig Boy stopped.")
+
+
+===== testing\brain.py =====
+
+
+import json
+import subprocess
+
+from ollama import chat
+
+
+MODEL = "qwen3.5:4b"
+
+SYSTEM_PROMPT = """
+You are a Windows desktop assistant.
+
+Your job is to understand the user's instructions and use
+the available tools to carry them out.
+
+Rules:
+- Use tools when the user requests an action.
+- Never invent tools or their arguments.
+- If you cannot perform an action, explain why.
+- Do not claim an action succeeded unless the tool confirms it.
+- Keep your responses concise.
+"""
+
+
+def open_application(app_name: str) -> str:
+    """
+    Open an installed Windows application.
+
+    Args:
+        app_name: The display name of the application.
+    """
+
+    # Get the installed applications from Windows.
+    result = subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10
+    )
+
+    if result.returncode != 0:
+        return "Could not retrieve installed applications."
+
+    try:
+        apps = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return "Could not read the installed application list."
+
+    if isinstance(apps, dict):
+        apps = [apps]
+
+    # Only accept an exact application name for now.
+    matches = [
+        app for app in apps
+        if app["Name"].casefold() == app_name.casefold()
+    ]
+
+    if not matches:
+        return f"Application '{app_name}' was not found."
+
+    if len(matches) > 1:
+        return f"Multiple applications named '{app_name}' were found."
+
+    app_id = matches[0]["AppID"]
+
+    if not app_id:
+        return f"No launch identifier found for {app_name}."
+
+    try:
+        subprocess.Popen(
+            ["explorer.exe", f"shell:AppsFolder\\{app_id}"]
+        )
+        return f"Windows received the request to open {app_name}."
+
+    except OSError as error:
+        return f"Could not launch {app_name}: {error}"
+
+
+# Only these functions can be executed by the agent.
+AVAILABLE_TOOLS = {
+    "open_application": open_application
+}
+
+
+def run_agent(user_input: str):
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_input}
+    ]
+
+    # Limit the number of tool-calling rounds.
+    for _ in range(5):
+
+        response = chat(
+            model=MODEL,
+            messages=messages,
+            tools=[open_application],
+            options={"temperature": 0}
+        )
+
+        messages.append(response.message)
+
+        tool_calls = response.message.tool_calls
+
+        if not tool_calls:
+            print("\nBig Boy:", response.message.content)
+            return
+
+        for tool_call in tool_calls:
+
+            name = tool_call.function.name
+            arguments = tool_call.function.arguments
+
+            print(f"\n[Tool requested: {name}]")
+            print(f"[Arguments: {arguments}]")
+
+            function = AVAILABLE_TOOLS.get(name)
+
+            if function is None:
+                result = "Error: This tool is not available."
+
+            else:
+                try:
+                    result = function(**arguments)
+                except (TypeError, ValueError) as error:
+                    result = f"Invalid tool arguments: {error}"
+                except Exception as error:
+                    result = f"Tool execution failed: {error}"
+
+            print("[Tool result]", result)
+
+            messages.append({
+                "role": "tool",
+                "tool_name": name,
+                "content": str(result)
+            })
+
+    print("\nBig Boy: I reached the maximum number of actions.")
+
+
+if __name__ == "__main__":
+
+    print("BIG BOY BRAIN")
+    print("Type 'exit' to quit.\n")
+
+    while True:
+        command = input("You: ").strip()
+
+        if command.lower() == "exit":
+            break
+
+        if command:
+            run_agent(command)
+
+
+===== testing\explore.py =====
+
+# from pywinauto import Desktop
+
+# desktop = Desktop(backend="uia")
+
+# windows = desktop.windows()
+
+# # for window in windows:
+# #     print(window.window_text())
+
+
+# for window in windows:
+#     print({
+#         "title": window.window_text(),
+#         "handle": window.handle,
+#         "process_id": window.process_id(),
+#         "class_name": window.class_name(),
+#         "rectangle": str(window.rectangle())
+#     })
+
+# # we can identify the window using the title , and access it used the handle
+
+
+# from pywinauto import Desktop
+
+# desktop = Desktop(backend="uia")
+
+# calculator = desktop.window(title="Calculator")
+
+# calculator.print_control_identifiers(depth=10)
+"""Dialog - 'Calculator'    (L50, T40, R468, B715)
+['CalculatorDialog', 'Dialog', 'Calculator', 'CalculatorDialog0', 'CalculatorDialog1', 'Dialog0', 'Dialog1', 'Calculator0', 'Calculator1']
+child_window(title="Calculator", control_type="Window")
+   | 
+   | Dialog - 'Calculator'    (L226, T41, R459, B81)
+   | ['CalculatorDialog2', 'Dialog2', 'Calculator2']
+   | child_window(title="Calculator", auto_id="TitleBar", control_type="Window")
+   |    | 
+   |    | Menu - 'System'    (L0, T0, R0, B0)
+   |    | ['System', 'Menu', 'SystemMenu', 'System0', 'System1']
+   |    | child_window(title="System", auto_id="SystemMenuBar", control_type="MenuBar")
+   |    | 
+   |    | Button - 'Minimize Calculator'    (L288, T41, R345, B81)
+   |    | ['Minimize Calculator', 'Minimize CalculatorButton', 'Button', 'Button0', 'Button1']
+   |    | child_window(title="Minimize Calculator", auto_id="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize Calculator'    (L345, T41, R402, B81)
+   |    | ['Maximize Calculator', 'Maximize CalculatorButton', 'Button2']
+   |    | child_window(title="Maximize Calculator", auto_id="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close Calculator'    (L402, T41, R459, B81)
+   |    | ['Close Calculator', 'Button3', 'Close CalculatorButton']
+   |    | child_window(title="Close Calculator", auto_id="Close", control_type="Button")
+   | 
+   | Dialog - 'Calculator'    (L59, T41, R459, B706)
+   | ['CalculatorDialog3', 'Dialog3', 'Calculator3']
+   | child_window(title="Calculator", control_type="Window")
+   |    | 
+   |    | Static - 'Calculator'    (L119, T51, R188, B71)
+   |    | ['Calculator4', 'Static', 'CalculatorStatic', 'Static0', 'Static1']
+   |    | child_window(title="Calculator", auto_id="AppName", control_type="Text")
+   |    | 
+   |    | Custom - ''    (L59, T81, R459, B706)
+   |    | ['CalculatorCustom', 'Custom']
+   |    | child_window(auto_id="NavView", control_type="Custom")
+   | 
+   | Pane - ''    (L59, T81, R459, B706)
+   | ['CalculatorPane', 'Pane']"""
+   
+   
+   
+   
+# from pywinauto import Desktop
+
+# desktop = Desktop(backend="uia")
+# calculator = desktop.window(title="Calculator")
+
+# button = calculator.child_window(
+#     auto_id="Maximize",
+#     control_type="Button"
+# )
+
+# button.invoke(
+"""TRYING TO MAXIMIZE THE CALC APP"""
+
+
+
+
+# from pywinauto import Desktop
+# calculator = Desktop(backend="uia").window(
+#     title="Calculator"
+# )
+
+# actions = [
+#     "clearButton",
+#     "num7Button",
+#     "multiplyButton",
+#     "num8Button",
+#     "equalButton"
+# ]
+
+# for action in actions:
+#     calculator.child_window(
+#         auto_id=action,
+#         control_type="Button"
+#     ).invoke()
+    
+    
+"""TRYING TO PERFORM SOME CALC , AND IT WORKED"""
+
+
+
+# from pywinauto import Desktop
+
+# calculator = Desktop(backend="uia").window(
+#     title="Calculator"
+# )
+
+# actions = [
+#     "clearButton",
+#     "num7Button",
+#     "multiplyButton",
+#     "num8Button",
+#     "equalButton"
+# ]
+
+# for action in actions:
+#     calculator.child_window(
+#         auto_id=action,
+#         control_type="Button"
+#     ).invoke()
+
+# result = calculator.child_window(
+#     auto_id="CalculatorResults",
+#     control_type="Text"
+# ).window_text()
+
+# print(result)
+
+"""GOT AN ERROR that CE and C have different id"""
+
+# from pywinauto import Desktop
+
+# calculator = Desktop(backend="uia").window(
+#     title="Calculator"
+# )
+
+# for button in calculator.descendants(control_type="Button"):
+#     print(
+#         repr(button.window_text()),
+#         repr(button.element_info.automation_id)
+#     )
+
+"""OK so dynamically calculater changes clear with clear entry"""
+
+# from pywinauto import Desktop
+
+# calculator = Desktop(backend="uia").window(
+#     title="Calculator"
+# )
+
+# buttons = calculator.descendants(control_type="Button")
+
+# for button in buttons:
+#     if button.window_text() in ["Clear", "Clear entry"]:
+#         print("Found:", button.window_text())
+#         print("ID:", button.element_info.automation_id)
+
+#         button.invoke()
+#         break
+# else:
+#     print("No matching button found")
+
+
+"""ONE THING I HAVE RELAISED THAT DYNAMIC APPLICATION STATE CHANGES THE WAY TO APPROACH THIS PROJECT"""
+
+"""Trying to explore google chrome"""
+# from pywinauto import Desktop
+# from collections import Counter
+# import time
+
+# time.sleep(5)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# elements = chrome.descendants()
+
+# counts = Counter(
+#     element.element_info.control_type
+#     for element in elements
+# )
+
+# for control_type, count in counts.most_common():
+#     print(control_type, ":", count)
+
+# print("Total elements:", len(elements))
+
+
+"""OK so google chrome lets us have the knowledge of certain webpages"""
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(5)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# document = chrome.child_window(
+#     control_type="Document"
+# )
+
+# search = document.child_window(
+#     title="Search",
+#     control_type="Edit"
+# )
+
+# search.iface_value.SetValue("Artificial Intelligence")
+
+# print(search.get_value())
+
+
+"""damn we got the error :- pywinauto.findwindows.ElementNotFoundError: {'title': 'Search', 'control_type': 'Edit', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Google', , None>, 'backend': 'uia'}"""
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# document = chrome.child_window(control_type="Document")
+
+# textbox = None
+
+# for element in document.descendants(control_type="Edit"):
+#     name = element.element_info.name
+#     if name == "Ask ChatGPT" and element.is_visible() and element.is_enabled():
+#         textbox = element
+#         break
+
+# if textbox is None:
+#     print("Textbox not found")
+# else:
+#     print("Found textbox:", textbox.element_info.name)
+#     print("Visible:", textbox.is_visible())
+#     print("Enabled:", textbox.is_enabled())
+
+#     textbox.iface_value.SetValue("Hello, I am Big Boy!")
+#     print("Current value:", textbox.iface_value.CurrentValue)
+
+# """ok so it takes some time for the browser to render the text hence we need to put on a sleep"""
+
+
+# expected = "Hello, I am Big Boy!"
+
+# textbox.iface_value.SetValue(expected)
+
+# start = time.monotonic()
+
+# while time.monotonic() - start < 3:
+
+#     if textbox.iface_value.CurrentValue == expected:
+#         print("Success!")
+#         print("Latency:", time.monotonic() - start)
+#         break
+
+#     time.sleep(0.05)
+
+# else:
+#     print("Verification timed out")
+
+"""
+Found textbox: Ask ChatGPT
+Visible: True
+Enabled: True
+Current value: 
+
+Success!
+Latency: 0.09400000000096043
+"""
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# document = chrome.child_window(control_type="Document")
+
+# patterns = [
+#     "invoke",
+#     "value",
+#     "text",
+#     "scroll",
+#     "scroll_item",
+#     "selection",
+#     "selection_item",
+#     "toggle",
+#     "expand_collapse",
+#     "range_value"
+# ]
+
+# for element in document.descendants():
+
+#     if not element.is_visible():
+#         continue
+
+#     name = element.element_info.name
+
+#     if not name:
+#         continue
+
+#     supported = []
+
+#     for pattern in patterns:
+#         try:
+#             getattr(element, f"iface_{pattern}")
+#             supported.append(pattern)
+#         except Exception:
+#             continue
+
+#     if supported:
+#         print({
+#             "name": name,
+#             "type": element.element_info.control_type,
+#             "actions": supported
+#         })
+
+
+"""TRYING TO UNDERSTAND THE COVERAGE OF HOW GOOGLE CHROME ACCESIBILITY"""
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# documents = chrome.descendants(control_type="Document")
+
+# print("Total documents:", len(documents))
+
+# for document in documents:
+
+#     elements = document.descendants()
+
+#     names = [
+#         element.element_info.name
+#         for element in elements
+#     ]
+
+#     print({
+#         "document": document.element_info.name,
+#         "visible": document.is_visible(),
+#         "total_elements": len(elements),
+#         "example_text_found": any(
+#             "Example Domain" in name
+#             for name in names
+#         )
+#     })
+
+"""Can we access the tabs which are active but not opened in chrome"""
+# from pywinauto import Desktop
+# import win32gui
+# import time
+
+# time.sleep(2)
+
+# foreground = win32gui.GetForegroundWindow()
+
+# print("Foreground:", win32gui.GetWindowText(foreground))
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# documents = chrome.descendants(control_type="Document")
+
+# for document in documents:
+#     print({
+#         "document": document.element_info.name,
+#         "visible": document.is_visible(),
+#         "elements": len(document.descendants())
+#     })
+
+
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*",
+#     visible_only=False
+# )
+
+# print("Minimized:", chrome.is_minimized())
+
+# documents = chrome.descendants(control_type="Document")
+
+# print("Total documents:", len(documents))
+
+# for document in documents:
+#     print({
+#         "document": document.element_info.name,
+#         "visible": document.is_visible(),
+#         "elements": len(document.descendants())
+#     })
+
+
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# desktop = Desktop(backend="uia")
+
+# windows = desktop.windows(
+#     title_re=".*Google Chrome.*",
+#     visible_only=False
+# )
+
+# print("Chrome windows:", len(windows))
+
+# for window in windows:
+
+#     print("\nWindow:", window.window_text())
+#     print("Handle:", window.handle)
+#     print("Minimized:", window.is_minimized())
+
+#     documents = window.descendants(control_type="Document")
+
+#     for document in documents:
+#         print({
+#             "document": document.element_info.name,
+#             "elements": len(document.descendants())
+#         })
+
+
+
+
+"""TRYING FOR VS CODE"""
+
+
+
+# from pywinauto import Desktop
+# from collections import Counter
+# import time
+
+# time.sleep(2)
+
+# vscode = Desktop(backend="uia").window(
+#     title_re=".*Visual Studio Code.*"
+# )
+
+# elements = vscode.descendants()
+
+# counts = Counter(
+#     element.element_info.control_type
+#     for element in elements
+# )
+
+# print("Total elements:", len(elements))
+
+# for control_type, count in counts.most_common():
+#     print(control_type, ":", count)
+
+# print("\nInteractive elements:")
+
+# for element in elements:
+#     info = element.element_info
+
+#     if info.control_type in [
+#         "Button", "Edit", "TreeItem",
+#         "TabItem", "Document", "MenuItem"
+#     ]:
+#         print({
+#             "name": info.name,
+#             "type": info.control_type,
+#             "auto_id": info.automation_id
+#         })
+
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# vscode = Desktop(backend="uia").window(
+#     title_re=".*Visual Studio Code.*"
+# )
+
+# for element in vscode.descendants(control_type="Edit"):
+
+#     if element.element_info.name == "explore.py":
+
+#         try:
+#             text = element.iface_text.DocumentRange.GetText(-1)
+
+#             print("Characters:", len(text))
+#             print("Content:\n", text[:1000])
+
+#         except Exception as e:
+#             print(type(e).__name__, str(e))
+
+#         break
+# else:
+#     print("Editor not found")
+    
+"""ok so we can see the text in the file using this"""
+
+# from pywinauto import Desktop
+# from pathlib import Path
+# import time
+
+# time.sleep(2)
+
+# vscode = Desktop(backend="uia").window(
+#     title_re=".*Visual Studio Code.*"
+# )
+
+# actual_text = Path(__file__).read_text(encoding="utf-8-sig")
+
+# for element in vscode.descendants(control_type="Edit"):
+
+#     if element.element_info.name == "explore.py":
+
+#         text = element.iface_text.DocumentRange.GetText(-1)
+
+#         print("Actual characters:", len(actual_text))
+#         print("Accessible characters:", len(text))
+#         print("Coverage:", round(len(text) / len(actual_text) * 100, 2), "%")
+
+#         print("First line:", text.splitlines()[0] if text else "")
+#         print("Last line:", text.splitlines()[-1] if text else "")
+
+#         break
+
+
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# explorer = Desktop(backend="uia").window(
+#     class_name="CabinetWClass"
+# )
+
+# for element in explorer.descendants():
+#     info = element.element_info
+
+#     if info.name:
+#         print({
+#             "name": info.name,
+#             "type": info.control_type,
+#             "auto_id": info.automation_id
+#         })
+
+"""We can only retrieve a small part of the actual file"""
+
+# import win32gui
+# import win32process
+# import time
+
+# time.sleep(2)
+
+# hwnd = win32gui.GetForegroundWindow()
+# _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+# print({
+#     "title": win32gui.GetWindowText(hwnd),
+#     "class": win32gui.GetClassName(hwnd),
+#     "handle": hwnd,
+#     "process_id": pid,
+#     "visible": win32gui.IsWindowVisible(hwnd)
+# })
+
+
+# import subprocess
+# import win32gui
+# import time
+
+# subprocess.Popen(["explorer.exe"])
+
+# time.sleep(2)
+
+# def callback(hwnd, _):
+#     if win32gui.GetClassName(hwnd) in [
+#         "CabinetWClass", "ExploreWClass"
+#     ]:
+#         print({
+#             "title": win32gui.GetWindowText(hwnd),
+#             "class": win32gui.GetClassName(hwnd),
+#             "handle": hwnd,
+#             "visible": win32gui.IsWindowVisible(hwnd)
+#         })
+
+# win32gui.EnumWindows(callback, None)
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# explorer = Desktop(backend="uia").window(
+#     handle=263282
+# )
+
+# for element in explorer.descendants():
+#     info = element.element_info
+
+#     if info.name:
+#         print({
+#             "name": info.name,
+#             "type": info.control_type,
+#             "auto_id": info.automation_id
+#         })
+        
+        
+        
+"""PUTTING THIS ON HOLD"""
+
+===== testing\feat.py =====
+
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# for element in chrome.descendants(control_type="Group"):
+
+#     if element.element_info.name == "Conversation":
+
+#         scroll = element.iface_scroll
+
+#         print("Before:", scroll.CurrentVerticalScrollPercent)
+
+#         scroll.Scroll(0, 1)
+
+#         time.sleep(0.5)
+
+#         print("After:", scroll.CurrentVerticalScrollPercent)
+#         break
+# else:
+#     print("Conversation not found")
+
+"""CHANGING THE TAB IN CHROME FROM NAME"""
+# from pywinauto import Desktop
+# import time
+
+# time.sleep(2)
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# for tab in chrome.descendants(control_type="TabItem"):
+
+#     if "Marks Summary" in tab.element_info.name:
+
+#         selection = tab.iface_selection_item
+
+#         print("Before:", selection.CurrentIsSelected)
+
+#         selection.Select()
+
+#         time.sleep(0.5)
+
+#         print("After:", selection.CurrentIsSelected)
+#         break
+# else:
+#     print("Tab not found")
+
+
+"""SWITCH BETWEEN APPLICATIONS"""
+# import win32gui
+# import win32con
+# import time
+
+# time.sleep(2)
+
+# windows = []
+
+# def callback(hwnd, _):
+#     if win32gui.IsWindowVisible(hwnd):
+#         title = win32gui.GetWindowText(hwnd)
+
+#         if title.endswith("Google Chrome"):
+#             windows.append(hwnd)
+
+# win32gui.EnumWindows(callback, None)
+
+# if len(windows) == 1:
+#     hwnd = windows[0]
+
+#     print("Target:", win32gui.GetWindowText(hwnd))
+
+#     if win32gui.IsIconic(hwnd):
+#         win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+
+#     try:
+#         win32gui.SetForegroundWindow(hwnd)
+#     except Exception as e:
+#         print("Activation error:", e)
+
+#     time.sleep(0.2)
+
+#     print("Success:", win32gui.GetForegroundWindow() == hwnd)
+
+# else:
+#     print("Matching windows:", len(windows))
+
+
+
+# import win32gui
+# import win32con
+# import win32process
+# import psutil
+# import time
+
+# app_name = input("Application name: ").lower().strip()
+# target = app_name.removesuffix(".exe") + ".exe"
+
+# windows = []
+
+# def callback(hwnd, _):
+
+#     if not win32gui.IsWindowVisible(hwnd):
+#         return
+
+#     if not win32gui.GetWindowText(hwnd):
+#         return
+
+#     _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+#     try:
+#         process_name = psutil.Process(pid).name().lower()
+
+#         if process_name == target:
+#             windows.append(hwnd)
+
+#     except (psutil.NoSuchProcess, psutil.AccessDenied):
+#         pass
+
+# win32gui.EnumWindows(callback, None)
+
+# if len(windows) == 1:
+#     hwnd = windows[0]
+
+#     if win32gui.IsIconic(hwnd):
+#         win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+
+#     win32gui.SetForegroundWindow(hwnd)
+
+#     time.sleep(0.2)
+
+#     print("Success:", win32gui.GetForegroundWindow() == hwnd)
+
+# elif not windows:
+#     print("Application window not found")
+
+# else:
+#     print("Multiple matching windows:")
+#     for hwnd in windows:
+#         print(hwnd, win32gui.GetWindowText(hwnd))
+
+
+
+# import subprocess
+# import json
+
+# result = subprocess.run(
+#     [
+#         "powershell",
+#         "-NoProfile",
+#         "-Command",
+#         "Get-StartApps | ConvertTo-Json"
+#     ],
+#     capture_output=True,
+#     text=True,
+#     check=True
+# )
+
+# apps = json.loads(result.stdout)
+
+# for app in apps:
+#     print(app)
+
+# print("Total applications:", len(apps))
+
+
+
+
+
+"""Launch installed applications using AppID"""
+# import subprocess
+
+# app_id = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+
+# subprocess.Popen([
+#     "explorer.exe",
+#     f"shell:AppsFolder\\{app_id}"
+# ])
+
+
+"""Launch an application dynamically by name"""
+# import subprocess
+# import json
+
+# result = subprocess.run(
+#     [
+#         "powershell",
+#         "-NoProfile",
+#         "-Command",
+#         "Get-StartApps | ConvertTo-Json"
+#     ],
+#     capture_output=True,
+#     text=True,
+#     check=True
+# )
+
+# apps = json.loads(result.stdout)
+
+# name = input("Application name: ").strip().lower()
+
+# matches = [
+#     app for app in apps
+#     if app["Name"].lower() == name
+# ]
+
+# if len(matches) == 1:
+#     app_id = matches[0]["AppID"]
+
+#     print("Launching:", matches[0]["Name"])
+
+#     subprocess.Popen([
+#         "explorer.exe",
+#         f"shell:AppsFolder\\{app_id}"
+#     ])
+
+# elif not matches:
+#     print("Application not found")
+
+# else:
+#     print("Multiple applications found")
+
+
+"""Execute actions in background applications"""
+# from pywinauto import Desktop
+# import win32gui
+# import time
+
+# time.sleep(2)
+
+# foreground_before = win32gui.GetForegroundWindow()
+
+# chrome = Desktop(backend="uia").window(
+#     title_re=".*Google Chrome.*"
+# )
+
+# for element in chrome.descendants(control_type="Group"):
+
+#     if element.element_info.name == "Conversation":
+
+#         scroll = element.iface_scroll
+
+#         print("Scroll before:", scroll.CurrentVerticalScrollPercent)
+
+#         scroll.Scroll(2, 0)
+
+#         time.sleep(0.5)
+
+#         print("Scroll after:", scroll.CurrentVerticalScrollPercent)
+#         break
+# else:
+#     print("Conversation not found")
+
+# foreground_after = win32gui.GetForegroundWindow()
+
+# print("Foreground before:", win32gui.GetWindowText(foreground_before))
+# print("Foreground after:", win32gui.GetWindowText(foreground_after))
+# print("Focus preserved:", foreground_before == foreground_after)
+
+
+
+
+"""Keyboard simulation using PyAutoGUI"""
+# import pyautogui as pg
+# import subprocess
+# import win32gui
+# import tempfile
+# import time
+
+# with tempfile.NamedTemporaryFile(
+#     prefix="BigBoyTest_",
+#     suffix=".txt",
+#     delete=False
+# ) as file:
+#     path = file.name
+
+# subprocess.Popen(["notepad.exe", path])
+
+# time.sleep(2)
+
+# title = win32gui.GetWindowText(
+#     win32gui.GetForegroundWindow()
+# )
+
+# if "BigBoyTest_" in title:
+#     pg.write("Hello, I am Big Boy!", interval=0.05)
+#     print("Keyboard input completed")
+# else:
+#     print("Unexpected window:", title)
+
+
+
+"""Mouse control"""
+
+# import pyautogui as pg
+# import time
+
+# time.sleep(2)
+
+# width, height = pg.size()
+
+# print("Screen resolution:", width, height)
+# print("Initial position:", pg.position())
+
+# pg.moveTo(width // 2, height // 2, duration=1)
+
+# print("Final position:", pg.position())
+
+
+
+"""Control system volume"""
+# from pycaw.pycaw import AudioUtilities
+# import time
+
+# device = AudioUtilities.GetSpeakers()
+# volume = device.EndpointVolume
+
+# print("Device:", device.FriendlyName)
+# print("Before:", round(volume.GetMasterVolumeLevelScalar() * 100), "%")
+
+# volume.SetMasterVolumeLevelScalar(0.30, None)
+
+# time.sleep(0.2)
+
+# print("After:", round(volume.GetMasterVolumeLevelScalar() * 100), "%")
+
+
+
+"""Find files dynamically"""
+from pathlib import Path
+import time
+
+directory = Path.cwd()
+query = input("Find file: ").strip().lower()
+
+start = time.perf_counter()
+
+matches = []
+
+for path in directory.rglob("*"):
+    if path.is_file() and query in path.name.lower():
+        matches.append(path)
+
+for i, path in enumerate(matches, start=1):
+    print(i, path)
+
+print("Total matches:", len(matches))
+print("Time taken:", time.perf_counter() - start)
+
+===== testing\transcript.py =====
+
+
+import sherpa_onnx
+import sounddevice as sd
+import sentencepiece as spm
+from faster_whisper import WhisperModel
+
+from pathlib import Path
+from collections import deque
+import numpy as np
+import wave
+import time
+
+# ==============================
+# CONFIGURATION
+# ==============================
+
+WAKE_WORD = "computer"
+
+SAMPLE_RATE = 16000
+CHUNK_SIZE = 1600
+
+BUFFER_SECONDS = 2
+RECORD_SECONDS = 5
+
+MODEL_DIR = Path(__file__).parent / (
+    "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
+)
+
+
+# ==============================
+# AUDIO SAVING
+# ==============================
+
+def save_audio(chunks):
+
+    audio = np.concatenate(chunks)
+
+    # Convert float32 audio to 16-bit PCM
+    audio = (np.clip(audio, -1, 1) * 32767).astype(np.int16)
+
+    with wave.open("command.wav", "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLE_RATE)
+        file.writeframes(audio.tobytes())
+
+    print("Recording saved to command.wav")
+
+
+# ==============================
+# WAKE WORD MODEL
+# ==============================
+
+def create_keyword_spotter():
+
+    tokenizer = spm.SentencePieceProcessor(
+        model_file=str(MODEL_DIR / "bpe.model")
+    )
+
+    tokens = tokenizer.encode(WAKE_WORD.upper(), out_type=str)
+
+    # Validate generated tokens
+    vocabulary = {
+        line.split()[0]
+        for line in (MODEL_DIR / "tokens.txt").read_text(
+            encoding="utf-8"
+        ).splitlines()
+        if line.strip()
+    }
+
+    for token in tokens:
+        if token not in vocabulary:
+            raise ValueError(f"Invalid keyword token: {token}")
+
+    # Create keyword configuration
+    keywords_file = MODEL_DIR / "custom_keywords.txt"
+
+    keywords_file.write_text(
+        " ".join(tokens) + f" @{WAKE_WORD}\n",
+        encoding="utf-8"
+    )
+
+    return sherpa_onnx.KeywordSpotter(
+        tokens=str(MODEL_DIR / "tokens.txt"),
+        encoder=str(
+            MODEL_DIR / "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        decoder=str(
+            MODEL_DIR / "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        joiner=str(
+            MODEL_DIR / "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        keywords_file=str(keywords_file),
+        num_threads=1,
+        provider="cpu"
+    )
+
+
+# ==============================
+# SPEECH-TO-TEXT MODEL
+# ==============================
+
+def create_transcriber():
+
+    print("\nLoading speech recognition model...")
+
+    start = time.perf_counter()
+
+    model = WhisperModel(
+        "base.en",
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=2
+    )
+
+    print(f"Whisper loaded in {time.perf_counter() - start:.2f}s")
+
+    return model
+
+
+def transcribe_command(model):
+
+    print("\nTranscribing command...")
+
+    start = time.perf_counter()
+
+    segments, info = model.transcribe(
+        "command.wav",
+        language="en",
+        beam_size=1
+    )
+
+    # Consume the generator to perform inference
+    transcript = " ".join(
+        segment.text.strip() for segment in segments
+    )
+
+    print(f"Recognized command: {transcript}")
+    print(f"Transcription time: {time.perf_counter() - start:.2f}s")
+
+
+# ==============================
+# ACTIVATION
+# ==============================
+
+def on_activation():
+    print(f"\n{WAKE_WORD.capitalize()} activated!")
+
+
+# ==============================
+# MAIN LISTENING LOOP
+# ==============================
+
+def listen():
+
+    spotter = create_keyword_spotter()
+    stream = spotter.create_stream()
+
+    # Load Whisper once, not on every activation
+    transcriber = create_transcriber()
+
+    buffer = deque(
+        maxlen=BUFFER_SECONDS * SAMPLE_RATE // CHUNK_SIZE
+    )
+
+    print(f"\nListening for '{WAKE_WORD}'...")
+
+    with sd.InputStream(
+        samplerate=SAMPLE_RATE,
+        channels=1,
+        dtype="float32"
+    ) as microphone:
+
+        while True:
+
+            samples, overflowed = microphone.read(CHUNK_SIZE)
+
+            if overflowed:
+                print("Warning: Audio buffer overflow")
+
+            samples = samples.reshape(-1)
+
+            # Store recent audio
+            buffer.append(samples.copy())
+
+            # Feed audio to wake-word detector
+            stream.accept_waveform(SAMPLE_RATE, samples)
+
+            detected = False
+
+            while spotter.is_ready(stream):
+
+                spotter.decode_stream(stream)
+
+                if spotter.get_result(stream):
+                    detected = True
+                    break
+
+            if detected:
+
+                on_activation()
+
+                # Preserve audio captured before detection
+                recording = list(buffer)
+
+                print("Recording command...")
+
+                # Capture the next 5 seconds
+                for _ in range(
+                    RECORD_SECONDS * SAMPLE_RATE // CHUNK_SIZE
+                ):
+
+                    samples, overflowed = microphone.read(CHUNK_SIZE)
+
+                    if overflowed:
+                        print("Warning: Audio buffer overflow")
+
+                    recording.append(samples.reshape(-1).copy())
+
+                # Save recording
+                save_audio(recording)
+
+                # Transcribe recording
+                transcribe_command(transcriber)
+
+                # Reset detector and buffer
+                spotter.reset_stream(stream)
+                buffer.clear()
+
+                print("\nReady for the next command...")
+
+
+# ==============================
+# PROGRAM ENTRY POINT
+# ==============================
+
+if __name__ == "__main__":
+
+    try:
+        listen()
+
+    except KeyboardInterrupt:
+        print("\nBig Boy stopped.")
+
+
+===== testing\vad_test.py =====
+
+
+import sounddevice as sd
+import numpy as np
+import torch
+import wave
+import time
+
+from silero_vad import load_silero_vad, VADIterator
+
+# ==============================
+# CONFIGURATION
+# ==============================
+
+SAMPLE_RATE = 16000
+CHUNK_SIZE = 512  # Silero expects 512 samples at 16 kHz
+
+SILENCE_DURATION = 3000  # Stop after 1 second of silence
+MAX_RECORD_SECONDS = 15
+
+OUTPUT_FILE = "vad_recording.wav"
+
+
+# ==============================
+# AUDIO SAVING
+# ==============================
+
+def save_audio(chunks):
+
+    audio = np.concatenate(chunks)
+
+    audio = (
+        np.clip(audio, -1, 1) * 32767
+    ).astype(np.int16)
+
+    with wave.open(OUTPUT_FILE, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLE_RATE)
+        file.writeframes(audio.tobytes())
+
+    duration = len(audio) / SAMPLE_RATE
+
+    print(f"\nRecording saved to {OUTPUT_FILE}")
+    print(f"Speech recording duration: {duration:.2f} seconds")
+
+
+# ==============================
+# VAD MODEL
+# ==============================
+
+def create_vad():
+
+    print("Loading Silero VAD...")
+
+    model = load_silero_vad()
+
+    vad_iterator = VADIterator(
+        model,
+        sampling_rate=SAMPLE_RATE,
+        threshold=0.5,
+        min_silence_duration_ms=SILENCE_DURATION,
+        speech_pad_ms=300
+    )
+
+    print("VAD loaded successfully!")
+
+    return vad_iterator
+
+
+# ==============================
+# RECORDING
+# ==============================
+
+def record_speech(vad_iterator):
+
+    recording = False
+    speech_chunks = []
+
+    start_time = None
+
+    print("\nWaiting for speech...")
+
+    with sd.InputStream(
+        samplerate=SAMPLE_RATE,
+        channels=1,
+        dtype="float32",
+        blocksize=CHUNK_SIZE
+    ) as microphone:
+
+        while True:
+
+            samples, overflowed = microphone.read(CHUNK_SIZE)
+
+            if overflowed:
+                print("Warning: Audio buffer overflow")
+
+            samples = samples.reshape(-1)
+
+            # Convert audio to PyTorch tensor
+            audio_tensor = torch.from_numpy(samples.copy())
+
+            # Detect speech activity
+            event = vad_iterator(audio_tensor)
+
+            if event and "start" in event:
+
+                recording = True
+                start_time = time.perf_counter()
+
+                speech_chunks.append(samples.copy())
+
+                print("Speech detected! Recording...")
+
+            elif recording:
+
+                speech_chunks.append(samples.copy())
+
+                # Stop if recording exceeds maximum duration
+                elapsed = time.perf_counter() - start_time
+
+                if elapsed >= MAX_RECORD_SECONDS:
+                    print("Maximum recording duration reached.")
+                    break
+
+                # Stop when sufficient silence is detected
+                if event and "end" in event:
+                    print("Silence detected! Recording stopped.")
+                    break
+
+    if speech_chunks:
+        save_audio(speech_chunks)
+    else:
+        print("No speech was detected.")
+
+    # Reset VAD state for another experiment
+    vad_iterator.reset_states()
+
+
+# ==============================
+# MAIN
+# ==============================
+
+if __name__ == "__main__":
+
+    try:
+
+        vad_iterator = create_vad()
+        record_speech(vad_iterator)
+
+    except KeyboardInterrupt:
+        print("\nVAD test stopped.")
+
+
+
+===== testing\wake_word.py =====
+
+
+import sherpa_onnx
+import sounddevice as sd
+import sentencepiece as spm
+from pathlib import Path
+from collections import deque
+import numpy as np
+import wave
+
+# Configuration
+WAKE_WORD = "computer"
+SAMPLE_RATE = 16000
+CHUNK_SIZE = 1600
+BUFFER_SECONDS = 2
+RECORD_SECONDS = 5
+
+MODEL_DIR = Path(__file__).parent / (
+    "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
+)
+
+
+def save_audio(chunks):
+
+    audio = np.concatenate(chunks)
+
+    # Convert float32 audio to 16-bit PCM
+    audio = (np.clip(audio, -1, 1) * 32767).astype(np.int16)
+
+    with wave.open("command.wav", "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLE_RATE)
+        file.writeframes(audio.tobytes())
+
+    print("Recording saved to command.wav")
+
+
+def create_keyword_spotter():
+
+    tokenizer = spm.SentencePieceProcessor(
+        model_file=str(MODEL_DIR / "bpe.model")
+    )
+
+    tokens = tokenizer.encode(WAKE_WORD.upper(), out_type=str)
+
+    vocabulary = {
+        line.split()[0]
+        for line in (MODEL_DIR / "tokens.txt").read_text(
+            encoding="utf-8"
+        ).splitlines()
+        if line.strip()
+    }
+
+    for token in tokens:
+        if token not in vocabulary:
+            raise ValueError(f"Invalid keyword token: {token}")
+
+    keywords_file = MODEL_DIR / "custom_keywords.txt"
+
+    keywords_file.write_text(
+        " ".join(tokens) + f" @{WAKE_WORD}\n",
+        encoding="utf-8"
+    )
+
+    return sherpa_onnx.KeywordSpotter(
+        tokens=str(MODEL_DIR / "tokens.txt"),
+        encoder=str(
+            MODEL_DIR / "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        decoder=str(
+            MODEL_DIR / "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        joiner=str(
+            MODEL_DIR / "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        ),
+        keywords_file=str(keywords_file),
+        num_threads=1,
+        provider="cpu"
+    )
+
+
+def on_activation():
+    print(f"\n{WAKE_WORD.capitalize()} activated!")
+
+
+def listen():
+
+    spotter = create_keyword_spotter()
+    stream = spotter.create_stream()
+
+    buffer = deque(
+        maxlen=BUFFER_SECONDS * SAMPLE_RATE // CHUNK_SIZE
+    )
+
+    print(f"Listening for '{WAKE_WORD}'...")
+
+    with sd.InputStream(
+        samplerate=SAMPLE_RATE,
+        channels=1,
+        dtype="float32"
+    ) as microphone:
+
+        while True:
+
+            samples, overflowed = microphone.read(CHUNK_SIZE)
+
+            if overflowed:
+                print("Warning: Audio buffer overflow")
+
+            samples = samples.reshape(-1)
+
+            # Store recent audio
+            buffer.append(samples.copy())
+
+            # Feed audio to wake-word detector
+            stream.accept_waveform(SAMPLE_RATE, samples)
+
+            detected = False
+
+            while spotter.is_ready(stream):
+
+                spotter.decode_stream(stream)
+
+                if spotter.get_result(stream):
+                    detected = True
+                    break
+
+            if detected:
+
+                on_activation()
+
+                # Preserve audio captured before detection
+                recording = list(buffer)
+
+                print("Recording command...")
+
+                # Capture the next 5 seconds
+                for _ in range(
+                    RECORD_SECONDS * SAMPLE_RATE // CHUNK_SIZE
+                ):
+
+                    samples, overflowed = microphone.read(CHUNK_SIZE)
+
+                    if overflowed:
+                        print("Warning: Audio buffer overflow")
+
+                    recording.append(samples.reshape(-1).copy())
+
+                save_audio(recording)
+
+                # Reset detector and buffer for next command
+                spotter.reset_stream(stream)
+                buffer.clear()
+
+                print("\nReady for the next command...")
+
+
+if __name__ == "__main__":
+
+    try:
+        listen()
+
+    except KeyboardInterrupt:
+        print("\nWake word detector stopped.")
+
+
+===== tools\application.py =====
+
+
+import json
+import subprocess
+
+
+def open_application(app_name: str) -> str:
+    """
+    Launch an application.
+
+    Use this when the user explicitly asks to:
+    - Open Chrome
+    - Launch Notepad
+    - Start Calculator
+
+    Do NOT use this when the user wants an existing
+    application brought to the foreground.
+    """
+
+    result = subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10
+    )
+
+    if result.returncode != 0:
+        return "Could not retrieve installed applications."
+
+    try:
+        apps = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return "Could not read the installed application list."
+
+    if isinstance(apps, dict):
+        apps = [apps]
+
+    matches = [
+        app for app in apps
+        if app["Name"].casefold() == app_name.casefold()
+    ]
+
+    if not matches:
+        return f"Application '{app_name}' was not found."
+
+    if len(matches) > 1:
+        return f"Multiple applications named '{app_name}' were found."
+
+    app_id = matches[0]["AppID"]
+
+    if not app_id:
+        return f"No launch identifier found for {app_name}."
+
+    try:
+        subprocess.Popen(
+            ["explorer.exe", f"shell:AppsFolder\\{app_id}"]
+        )
+        return f"Windows received the request to open {app_name}."
+
+    except OSError as error:
+        return f"Could not launch {app_name}: {error}"
+
+
+===== tools\windows.py =====
+
+import time
+import win32con
+import win32gui
+import win32process
+import psutil
+from pywinauto import Application
+
+
+def get_active_window() -> dict:
+    """
+    Get information about the currently active Windows application.
+    """
+
+    hwnd = win32gui.GetForegroundWindow()
+
+    if not hwnd:
+        return {"error": "Could not identify the active window."}
+
+    title = win32gui.GetWindowText(hwnd)
+
+    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+    try:
+        process = psutil.Process(pid)
+
+        return {
+            "window_title": title,
+            "process_name": process.name(),
+            "process_id": pid
+        }
+
+    except psutil.Error:
+        return {
+            "window_title": title,
+            "process_name": "Unknown",
+            "process_id": pid
+        }
+
+def switch_application(app_name: str) -> str:
+    """
+    Bring an already running application to the foreground.
+
+    Use when the user asks to:
+    - Switch to Chrome
+    - Bring Notepad to front
+    - Focus VS Code
+    - Go back to Calculator
+
+    This function does NOT launch applications.
+    """
+
+    app_name = app_name.casefold().strip()
+
+    if not app_name:
+        return "Please provide an application name."
+
+    matching_windows = []
+
+    # Find all visible windows matching the requested application.
+    def collect_windows(hwnd, _):
+
+        if not win32gui.IsWindowVisible(hwnd):
+            return
+
+        title = win32gui.GetWindowText(hwnd)
+
+        if not title:
+            return
+
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+        try:
+            process_name = psutil.Process(pid).name()
+
+            if (
+                app_name in title.casefold()
+                or app_name in process_name.casefold()
+                or app_name + ".exe" == process_name.casefold()
+            ):
+                matching_windows.append({
+                    "hwnd": hwnd,
+                    "title": title,
+                    "process": process_name
+                })
+
+        except psutil.Error:
+            pass
+
+    win32gui.EnumWindows(collect_windows, None)
+
+    # No matching application found.
+    if not matching_windows:
+        return (
+            f"No running window found for '{app_name}'. "
+            "The application may not be open."
+        )
+
+    # Prefer exact process-name matches.
+    exact_matches = [
+        window for window in matching_windows
+        if window["process"].casefold() in (
+            app_name,
+            app_name + ".exe"
+        )
+    ]
+
+    selected = exact_matches[0] if exact_matches else matching_windows[0]
+
+    hwnd = selected["hwnd"]
+
+    try:
+        # Restore the window if minimized.
+        if win32gui.IsIconic(hwnd):
+            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+
+        # Connect to the existing window using pywinauto.
+        app = Application(backend="win32").connect(handle=hwnd)
+
+        window = app.window(handle=hwnd)
+
+        # Request foreground activation.
+        window.set_focus()
+
+        time.sleep(0.3)
+
+        # Verify that Windows actually switched to it.
+        active_hwnd = win32gui.GetForegroundWindow()
+
+        if active_hwnd == hwnd:
+            return f"Successfully switched to {selected['title']}."
+
+        return (
+            f"Found '{selected['title']}', but Windows "
+            "prevented it from becoming the foreground window."
+        )
+
+    except Exception as error:
+
+        return (
+            f"Found '{selected['title']}', but activation failed. "
+            f"Error: {error}"
+        )
+def list_open_windows() -> list:
+    """
+    List all visible, open application windows.
+
+    Returns window ID, title and application name.
+    """
+
+    windows = []
+
+    def collect_windows(hwnd, _):
+
+        if not win32gui.IsWindowVisible(hwnd):
+            return
+
+        title = win32gui.GetWindowText(hwnd).strip()
+
+        if not title:
+            return
+
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+
+        try:
+            process = psutil.Process(pid)
+
+            windows.append({
+                "window_id": hwnd,
+                "title": title,
+                "application": process.name()
+            })
+
+        except psutil.Error:
+            pass
+
+    win32gui.EnumWindows(collect_windows, None)
+
+    return windows
+
+
+def switch_window(window_id: int) -> str:
+    """
+    Activate a specific window using its discovered window ID.
+    """
+
+    if not isinstance(window_id, int) or isinstance(window_id, bool):
+        return "Invalid window ID."
+
+    if not win32gui.IsWindow(window_id):
+        return "This window no longer exists."
+
+    if not win32gui.IsWindowVisible(window_id):
+        return "This window is not visible."
+
+    try:
+        if win32gui.IsIconic(window_id):
+            win32gui.ShowWindow(window_id, win32con.SW_RESTORE)
+
+        app = Application(backend="win32").connect(
+            handle=window_id
+        )
+
+        window = app.window(handle=window_id)
+        window.set_focus()
+
+        time.sleep(0.3)
+
+        if win32gui.GetForegroundWindow() == window_id:
+            title = win32gui.GetWindowText(window_id)
+            return f"Successfully switched to {title}."
+
+        return "Windows prevented this window from becoming active."
+
+    except Exception as error:
+        return f"Could not activate window: {error}"
+
+
+===== tools\__init__.py =====
+
