@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Big Boy Bridge",
+  "version": "0.1",
+  "description": "Lets the local Big Boy assistant read Chrome's tab list.",
+  "permissions": ["tabs", "tabGroups", "alarms"],
+  "background": { "service_worker": "background.js" }
+}

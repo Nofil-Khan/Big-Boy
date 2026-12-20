@@ -44,7 +44,6 @@ Response efficiency:
 - For tool requests, call the required tool immediately.
 - Do not explain your reasoning before calling a tool.
 - Do not generate unnecessary text.
-- Keep final responses to one short sentence.
 - When listing windows, use a compact table.
 
 Chrome tab rules (these take priority over the application rules):
